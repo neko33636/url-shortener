@@ -81,6 +81,31 @@ class UrlShortenerApplicationTests {
     }
 
     @Test
+    void createUrlWithMalformedUrlReturns400() throws Exception {
+        MockHttpSession userSession = registerAndLogin("malformedurluser");
+
+        mockMvc.perform(post("/api/urls")
+                        .session(userSession)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"url\":\"https://\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("Некорректный URL"));
+    }
+
+    @Test
+    void createUrlWithoutSchemeReturns400() throws Exception {
+        MockHttpSession userSession = registerAndLogin("noschemeuser");
+
+        mockMvc.perform(post("/api/urls")
+                        .session(userSession)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"url\":\"example.com\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error")
+                        .value("Допустимы только URL с протоколом http или https"));
+    }
+
+    @Test
     void createUrlWithAuthReturns200AndRedirectWorks() throws Exception {
         MockHttpSession userSession = registerAndLogin("testuser");
 
@@ -111,6 +136,43 @@ class UrlShortenerApplicationTests {
     void listUrlsWithoutAuthReturns401() throws Exception {
         mockMvc.perform(get("/api/urls"))
                 .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void allUrlsPageWithoutAuthRedirectsToLogin() throws Exception {
+        mockMvc.perform(get("/all-urls"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(result -> {
+                    String location = result.getResponse().getHeader("Location");
+                    if (location == null || !location.contains("/login")) {
+                        throw new AssertionError("Expected redirect to login, got: " + location);
+                    }
+                });
+    }
+
+    @Test
+    void anonymousUserCanFollowShortLink() throws Exception {
+        MockHttpSession userSession = registerAndLogin("anonredirectuser");
+
+        MvcResult createResult = mockMvc.perform(post("/api/urls")
+                        .session(userSession)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"url\":\"https://anonymous-test.com\"}"))
+                .andExpect(status().isOk())
+                .andReturn();
+
+        String shortUrl = JsonPath.read(
+                createResult.getResponse().getContentAsString(), "$.shortUrl");
+        String shortCode = shortUrl.substring(shortUrl.lastIndexOf('/') + 1);
+
+        mockMvc.perform(get("/r/" + shortCode))
+                .andExpect(status().isFound())
+                .andExpect(result -> {
+                    String location = result.getResponse().getHeader("Location");
+                    if (!"https://anonymous-test.com".equals(location)) {
+                        throw new AssertionError("Unexpected redirect: " + location);
+                    }
+                });
     }
 
     @Test
