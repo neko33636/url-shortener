@@ -5,7 +5,6 @@ import com.maksim.urlshortener.dto.CreateUrlResponse;
 import com.maksim.urlshortener.dto.UrlListItem;
 import com.maksim.urlshortener.service.UrlService;
 import jakarta.servlet.http.HttpServletRequest;
-import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
@@ -23,11 +22,7 @@ public class UrlController {
 
     @PostMapping("/urls")
     public CreateUrlResponse create(@RequestBody CreateUrlRequest request, HttpServletRequest httpRequest) {
-        if (request.getUrl() == null || request.getUrl().isBlank()) {
-            throw new IllegalArgumentException("URL обязателен");
-        }
-
-        String shortCode = urlService.createShortUrl(request.getUrl().trim());
+        String shortCode = urlService.createShortUrl(request.getUrl());
         String baseUrl = resolveBaseUrl(httpRequest);
 
         CreateUrlResponse response = new CreateUrlResponse();
@@ -36,8 +31,8 @@ public class UrlController {
     }
 
     @GetMapping("/urls")
-    public List<UrlListItem> listAll(HttpServletRequest httpRequest) {
-        return urlService.findAllUrls(resolveBaseUrl(httpRequest));
+    public List<UrlListItem> list(HttpServletRequest httpRequest) {
+        return urlService.findUrlsForCurrentUser(resolveBaseUrl(httpRequest));
     }
 
     private String resolveBaseUrl(HttpServletRequest httpRequest) {

@@ -7,7 +7,7 @@ public class ShortCodeGenerator {
     private static final String ALPHABET =
             "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
 
-    private static final int LENGTH = 7; // фиксированная длина
+    private static final int LENGTH = 7;
 
     private static final SecureRandom random = new SecureRandom();
 

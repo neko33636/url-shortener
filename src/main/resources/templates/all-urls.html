@@ -1,7 +1,7 @@
 <!DOCTYPE HTML>
 <html xmlns:th="http://www.thymeleaf.org">
 <head>
-    <title>Все ссылки — EasyLink</title>
+    <title>Ссылки — EasyLink</title>
     <meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css">
@@ -16,7 +16,7 @@
         </div>
         <ul class="nav">
             <li><a href="/" class="nav-link link-secondary">Главная</a></li>
-            <li><a href="/all-urls" class="nav-link active">Все ссылки</a></li>
+            <li id="linksNavItem"><a href="/all-urls" class="nav-link active" id="linksNavLink">Мои ссылки</a></li>
             <li><a href="/about" class="nav-link">О сервисе</a></li>
             <li><a href="/contacts" class="nav-link">Контакты</a></li>
         </ul>
@@ -29,7 +29,7 @@
 
 <main class="container flex-grow-1 mt-4">
     <div class="d-flex justify-content-between align-items-center mb-4">
-        <h2 class="mb-0">Все ссылки</h2>
+        <h2 class="mb-0" id="pageTitle">Мои ссылки</h2>
         <button class="btn btn-outline-primary btn-sm" id="refreshBtn" onclick="loadUrls()">
             <i class="bi bi-arrow-clockwise me-1"></i>Обновить
         </button>
@@ -46,9 +46,7 @@
 
     <div id="empty" class="alert alert-info d-none">
         Пока нет ни одной ссылки.
-        <span id="createHint" class="d-none">
-            <a href="/login" class="alert-link">Войдите</a>, чтобы создать первую.
-        </span>
+        <a href="/" class="alert-link">Создайте первую</a> на главной странице.
     </div>
 
     <div id="tableWrapper" class="table-responsive d-none">
@@ -58,7 +56,7 @@
                 <th>#</th>
                 <th>Короткая ссылка</th>
                 <th>Исходный URL</th>
-                <th>Автор</th>
+                <th id="ownerColumnHeader">Автор</th>
             </tr>
             </thead>
             <tbody id="urlsBody"></tbody>
@@ -86,12 +84,21 @@
                 document.getElementById("authHeader").innerHTML =
                     `<span class="me-3 text-body-secondary">${currentUser.username}</span>` +
                     `<button class="btn btn-outline-secondary" onclick="logout()">Выйти</button>`;
+                updatePageForRole();
             } else {
-                document.getElementById("createHint").classList.remove("d-none");
+                window.location.href = "/login";
             }
         } catch (e) {
-            document.getElementById("createHint").classList.remove("d-none");
+            window.location.href = "/login";
         }
+    }
+
+    function updatePageForRole() {
+        const isAdmin = currentUser && currentUser.role === "ADMIN";
+        const title = isAdmin ? "Все ссылки" : "Мои ссылки";
+        document.getElementById("pageTitle").textContent = title;
+        document.getElementById("linksNavLink").textContent = title;
+        document.getElementById("ownerColumnHeader").classList.toggle("d-none", !isAdmin);
     }
 
     async function logout() {
@@ -120,6 +127,7 @@
         const empty = document.getElementById("empty");
         const tableWrapper = document.getElementById("tableWrapper");
         const refreshBtn = document.getElementById("refreshBtn");
+        const isAdmin = currentUser && currentUser.role === "ADMIN";
 
         loading.classList.remove("d-none");
         error.classList.add("d-none");
@@ -129,6 +137,11 @@
 
         try {
             const response = await fetch("/api/urls", { credentials: "include" });
+
+            if (response.status === 401 || response.status === 403) {
+                window.location.href = "/login";
+                return;
+            }
 
             if (!response.ok) {
                 throw new Error("Не удалось загрузить список");
@@ -146,9 +159,9 @@
             tbody.innerHTML = urls.map((item, index) => {
                 const shortUrl = escapeHtml(item.shortUrl);
                 const originalUrl = escapeHtml(item.originalUrl);
-                const owner = item.ownerUsername
-                    ? escapeHtml(item.ownerUsername)
-                    : '<span class="text-body-secondary">—</span>';
+                const ownerCell = isAdmin
+                    ? `<td>${item.ownerUsername ? escapeHtml(item.ownerUsername) : '<span class="text-body-secondary">—</span>'}</td>`
+                    : "";
                 return `
                 <tr>
                     <td>${index + 1}</td>
@@ -166,7 +179,7 @@
                             ${truncateUrl(originalUrl, 60)}
                         </a>
                     </td>
-                    <td>${owner}</td>
+                    ${ownerCell}
                 </tr>`;
             }).join("");
 
@@ -192,8 +205,7 @@
         });
     }
 
-    loadCurrentUser();
-    loadUrls();
+    loadCurrentUser().then(loadUrls);
 </script>
 
 </body>

@@ -16,7 +16,7 @@
         </div>
         <ul class="nav">
             <li><a href="/" class="nav-link link-secondary">Главная</a></li>
-            <li><a href="/all-urls" class="nav-link">Все ссылки</a></li>
+            <li id="linksNavItem" class="d-none"><a href="/all-urls" class="nav-link" id="linksNavLink">Мои ссылки</a></li>
             <li><a href="/about" class="nav-link active">О сервисе</a></li>
             <li><a href="/contacts" class="nav-link">Контакты</a></li>
         </ul>
@@ -74,6 +74,10 @@
                 document.getElementById("authHeader").innerHTML =
                     `<span class="me-3 text-body-secondary">${user.username}</span>` +
                     `<button class="btn btn-outline-secondary" onclick="logout()">Выйти</button>`;
+                const navItem = document.getElementById("linksNavItem");
+                const navLink = document.getElementById("linksNavLink");
+                navItem.classList.remove("d-none");
+                navLink.textContent = user.role === "ADMIN" ? "Все ссылки" : "Мои ссылки";
             }
         } catch (e) { /* guest */ }
     }

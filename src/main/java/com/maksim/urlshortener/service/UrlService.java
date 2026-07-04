@@ -1,12 +1,14 @@
 package com.maksim.urlshortener.service;
 
 import com.maksim.urlshortener.dto.UrlListItem;
+import com.maksim.urlshortener.entity.Role;
 import com.maksim.urlshortener.entity.UrlEntity;
 import com.maksim.urlshortener.entity.UserEntity;
 import com.maksim.urlshortener.exception.UrlNotFoundException;
 import com.maksim.urlshortener.repository.UrlRepository;
 import com.maksim.urlshortener.repository.UserRepository;
 import com.maksim.urlshortener.util.ShortCodeGenerator;
+import com.maksim.urlshortener.util.UrlValidator;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
@@ -26,8 +28,10 @@ public class UrlService {
     }
 
     public String createShortUrl(String url) {
+        UrlValidator.validate(url);
+
         UrlEntity entity = new UrlEntity();
-        entity.setOriginalUrl(url);
+        entity.setOriginalUrl(url.trim());
 
         String shortCode;
         do {
@@ -49,8 +53,15 @@ public class UrlService {
     }
 
     @Transactional(readOnly = true)
-    public List<UrlListItem> findAllUrls(String baseUrl) {
-        return repository.findAllByOrderByIdDesc().stream()
+    public List<UrlListItem> findUrlsForCurrentUser(String baseUrl) {
+        UserEntity currentUser = getCurrentUser()
+                .orElseThrow(() -> new IllegalStateException("Пользователь не авторизован"));
+
+        List<UrlEntity> entities = currentUser.getRole() == Role.ADMIN
+                ? repository.findAllByOrderByIdDesc()
+                : repository.findByOwnerOrderByIdDesc(currentUser);
+
+        return entities.stream()
                 .map(entity -> toListItem(entity, baseUrl))
                 .toList();
     }

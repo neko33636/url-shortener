@@ -24,7 +24,7 @@
 
         <ul class="nav">
             <li><a href="/" class="nav-link link-secondary">Главная</a></li>
-            <li><a href="/all-urls" class="nav-link">Все ссылки</a></li>
+            <li id="linksNavItem" class="d-none"><a href="/all-urls" class="nav-link" id="linksNavLink">Мои ссылки</a></li>
             <li><a href="/about" class="nav-link">О сервисе</a></li>
             <li><a href="/contacts" class="nav-link">Контакты</a></li>
         </ul>
@@ -104,6 +104,18 @@
         document.getElementById("authHeader").innerHTML =
             `<span class="me-3 text-body-secondary">${currentUser.username}</span>` +
             `<button class="btn btn-outline-secondary" onclick="logout()">Выйти</button>`;
+        updateLinksNav();
+    }
+
+    function updateLinksNav() {
+        const navItem = document.getElementById("linksNavItem");
+        const navLink = document.getElementById("linksNavLink");
+        if (!currentUser) {
+            navItem.classList.add("d-none");
+            return;
+        }
+        navItem.classList.remove("d-none");
+        navLink.textContent = currentUser.role === "ADMIN" ? "Все ссылки" : "Мои ссылки";
     }
 
     function showGuestUI() {
@@ -154,7 +166,9 @@
             }
 
             if (!response.ok) {
-                result.innerHTML = `<div class="alert alert-danger">Ошибка сервера</div>`;
+                const data = await response.json().catch(() => null);
+                const message = data && data.error ? data.error : "Ошибка сервера";
+                result.innerHTML = `<div class="alert alert-danger">${message}</div>`;
                 return;
             }
 

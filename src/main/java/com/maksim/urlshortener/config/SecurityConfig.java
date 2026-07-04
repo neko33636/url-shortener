@@ -23,17 +23,25 @@ public class SecurityConfig {
                 .csrf(csrf -> csrf.ignoringRequestMatchers("/api/**"))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/r/**").permitAll()
-                        .requestMatchers("/", "/about", "/contacts", "/all-urls", "/login", "/register").permitAll()
+                        .requestMatchers("/", "/about", "/contacts", "/login", "/register").permitAll()
                         .requestMatchers("/css/**", "/js/**", "/static/**", "/index.html").permitAll()
                         .requestMatchers("/api/auth/register", "/api/auth/login", "/api/auth/me", "/api/auth/logout").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/urls").permitAll()
-                        .requestMatchers(HttpMethod.POST, "/api/urls").hasRole("READ_WRITE")
+                        .requestMatchers("/all-urls").hasAnyRole("USER", "ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/api/urls").hasAnyRole("USER", "ADMIN")
+                        .requestMatchers(HttpMethod.GET, "/api/urls").hasAnyRole("USER", "ADMIN")
                         .anyRequest().authenticated()
                 )
                 .formLogin(form -> form.disable())
                 .httpBasic(basic -> basic.disable())
                 .exceptionHandling(ex -> ex
-                        .authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED))
+                        .authenticationEntryPoint((request, response, authException) -> {
+                            if (request.getRequestURI().startsWith("/api/")) {
+                                new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)
+                                        .commence(request, response, authException);
+                            } else {
+                                response.sendRedirect("/login");
+                            }
+                        })
                 );
 
         return http.build();

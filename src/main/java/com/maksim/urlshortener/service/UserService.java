@@ -33,7 +33,7 @@ public class UserService {
         UserEntity user = new UserEntity();
         user.setUsername(username.trim());
         user.setPasswordHash(passwordEncoder.encode(password));
-        user.setRole(Role.READ_WRITE);
+        user.setRole(Role.USER);
 
         return userRepository.save(user);
     }
