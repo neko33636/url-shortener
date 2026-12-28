@@ -104,6 +104,7 @@ jobs:
     permissions:
       contents: read
       pull-requests: write
+      checks: write
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -112,18 +113,17 @@ jobs:
         uses: ./.github/actions/setup-java-maven
 
       - name: Run Checkstyle
-        id: checkstyle
         shell: bash
-        continue-on-error: true
         run: ./mvnw -B checkstyle:checkstyle
 
       - name: Publish Checkstyle report to Merge Request
-        uses: reviewdog/action-checkstyle@v1
+        uses: dbelyaev/action-checkstyle@v3
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
           reporter: github-pr-review
           filter_mode: nofilter
-          fail_on_error: true
+          fail_level: error
+          level: error
           checkstyle_config: checkstyle.xml
           workdir: .
 
