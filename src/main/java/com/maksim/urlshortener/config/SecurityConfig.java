@@ -28,6 +28,7 @@ public class SecurityConfig {
                         .requestMatchers("/api/auth/register", "/api/auth/login", "/api/auth/me", "/api/auth/logout").permitAll()
                         .requestMatchers("/all-urls").hasAnyRole("USER", "ADMIN")
                         .requestMatchers(HttpMethod.POST, "/api/urls").hasAnyRole("USER", "ADMIN")
+                        .requestMatchers(HttpMethod.GET, "/api/urls/*/stats").hasAnyRole("USER", "ADMIN")
                         .requestMatchers(HttpMethod.GET, "/api/urls").hasAnyRole("USER", "ADMIN")
                         .anyRequest().authenticated()
                 )

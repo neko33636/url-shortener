@@ -1,5 +1,6 @@
 package com.maksim.urlshortener.service;
 
+import com.maksim.urlshortener.cache.UrlCache;
 import com.maksim.urlshortener.dto.UrlListItem;
 import com.maksim.urlshortener.entity.Role;
 import com.maksim.urlshortener.entity.UrlEntity;
@@ -21,10 +22,12 @@ public class UrlService {
 
     private final UrlRepository repository;
     private final UserRepository userRepository;
+    private final UrlCache urlCache;
 
-    public UrlService(UrlRepository repository, UserRepository userRepository) {
+    public UrlService(UrlRepository repository, UserRepository userRepository, UrlCache urlCache) {
         this.repository = repository;
         this.userRepository = userRepository;
+        this.urlCache = urlCache;
     }
 
     public String createShortUrl(String url) {
@@ -42,14 +45,20 @@ public class UrlService {
         getCurrentUser().ifPresent(entity::setOwner);
 
         repository.save(entity);
+        urlCache.put(shortCode, entity.getOriginalUrl());
 
         return shortCode;
     }
 
     public String getOriginalUrl(String shortCode) {
-        return repository.findByShortCode(shortCode)
-                .map(UrlEntity::getOriginalUrl)
-                .orElseThrow(() -> new UrlNotFoundException(shortCode));
+        return urlCache.get(shortCode)
+                .orElseGet(() -> {
+                    String originalUrl = repository.findByShortCode(shortCode)
+                            .map(UrlEntity::getOriginalUrl)
+                            .orElseThrow(() -> new UrlNotFoundException(shortCode));
+                    urlCache.put(shortCode, originalUrl);
+                    return originalUrl;
+                });
     }
 
     @Transactional(readOnly = true)

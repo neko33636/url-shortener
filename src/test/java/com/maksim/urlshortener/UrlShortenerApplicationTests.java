@@ -234,4 +234,37 @@ class UrlShortenerApplicationTests {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[?(@.originalUrl == 'https://regular-user.com')]").exists());
     }
+
+    @Test
+    void redirectIncrementsStatsForOwner() throws Exception {
+        MockHttpSession userSession = registerAndLogin("statsuser");
+
+        MvcResult createResult = mockMvc.perform(post("/api/urls")
+                        .session(userSession)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"url\":\"https://stats-test.com\"}"))
+                .andExpect(status().isOk())
+                .andReturn();
+
+        String shortUrl = JsonPath.read(
+                createResult.getResponse().getContentAsString(), "$.shortUrl");
+        String shortCode = shortUrl.substring(shortUrl.lastIndexOf('/') + 1);
+
+        mockMvc.perform(get("/r/" + shortCode))
+                .andExpect(status().isFound());
+        mockMvc.perform(get("/r/" + shortCode))
+                .andExpect(status().isFound());
+
+        mockMvc.perform(get("/api/urls/" + shortCode + "/stats")
+                        .session(userSession))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.shortCode").value(shortCode))
+                .andExpect(jsonPath("$.clickCount").value(2));
+    }
+
+    @Test
+    void statsWithoutAuthReturns401() throws Exception {
+        mockMvc.perform(get("/api/urls/abcdefg/stats"))
+                .andExpect(status().isUnauthorized());
+    }
 }

@@ -3,6 +3,8 @@ package com.maksim.urlshortener.controllers;
 import com.maksim.urlshortener.dto.CreateUrlRequest;
 import com.maksim.urlshortener.dto.CreateUrlResponse;
 import com.maksim.urlshortener.dto.UrlListItem;
+import com.maksim.urlshortener.dto.UrlStatsResponse;
+import com.maksim.urlshortener.service.AnalyticsService;
 import com.maksim.urlshortener.service.UrlService;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.web.bind.annotation.*;
@@ -15,9 +17,11 @@ import java.util.List;
 public class UrlController {
 
     private final UrlService urlService;
+    private final AnalyticsService analyticsService;
 
-    public UrlController(UrlService urlService) {
+    public UrlController(UrlService urlService, AnalyticsService analyticsService) {
         this.urlService = urlService;
+        this.analyticsService = analyticsService;
     }
 
     @PostMapping("/urls")
@@ -33,6 +37,11 @@ public class UrlController {
     @GetMapping("/urls")
     public List<UrlListItem> list(HttpServletRequest httpRequest) {
         return urlService.findUrlsForCurrentUser(resolveBaseUrl(httpRequest));
+    }
+
+    @GetMapping("/urls/{shortCode}/stats")
+    public UrlStatsResponse stats(@PathVariable String shortCode) {
+        return analyticsService.getStatsForCurrentUser(shortCode);
     }
 
     private String resolveBaseUrl(HttpServletRequest httpRequest) {
