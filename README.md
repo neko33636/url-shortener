@@ -1,7 +1,11 @@
 # EasyLink — URL Shortener
 
+[![CI](https://github.com/neko33636/url-shortener/actions/workflows/ci.yml/badge.svg)](https://github.com/neko33636/url-shortener/actions/workflows/ci.yml)
+
 Сервис сокращения ссылок на Spring Boot: REST API, PostgreSQL, Redis-кэш редиректов,
 асинхронный сбор кликов через Kafka и базовая аналитика.
+
+Документация: https://neko33636.github.io/url-shortener/
 
 ## Возможности
 
@@ -109,6 +113,22 @@ docker compose down
 ```
 
 Windows: `.\mvnw.cmd test`
+
+Проверка стиля кода:
+
+```bash
+./mvnw checkstyle:check
+```
+
+## CI/CD
+
+Пайплайн на GitHub Actions: сборка, артефакты, unit-тесты, Checkstyle, CodeQL, Gitleaks,
+заглушка деплоя на `dev`/`test`/`prod` и уведомления в Telegram.
+
+Секреты для уведомлений: `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`.
+Переменная `ENABLE_DEPLOY=false` отключает заглушку деплоя.
+
+Краткий отчёт: [CI_CD_REPORT.md](CI_CD_REPORT.md).
 
 ## Автор
 

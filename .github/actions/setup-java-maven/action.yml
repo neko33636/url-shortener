@@ -1,0 +1,16 @@
+name: Setup Java and Maven
+description: Шаблон шагов для Java 17, кэша Maven и Maven Wrapper
+
+runs:
+  using: composite
+  steps:
+    - name: Set up Java 17
+      uses: actions/setup-java@v4
+      with:
+        distribution: temurin
+        java-version: "17"
+        cache: maven
+
+    - name: Make Maven Wrapper executable
+      shell: bash
+      run: chmod +x mvnw

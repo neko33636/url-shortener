@@ -1,0 +1,239 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - master
+    paths:
+      - "src/**"
+      - "pom.xml"
+      - "checkstyle.xml"
+      - ".gitleaks.toml"
+      - "mvnw"
+      - "mvnw.cmd"
+      - ".mvn/**"
+      - ".github/**"
+  pull_request:
+    paths:
+      - "src/**"
+      - "pom.xml"
+      - "checkstyle.xml"
+      - ".gitleaks.toml"
+      - "mvnw"
+      - "mvnw.cmd"
+      - ".mvn/**"
+      - ".github/**"
+  workflow_dispatch:
+    inputs:
+      run_deploy:
+        description: Запустить заглушку деплоя
+        type: boolean
+        default: true
+
+env:
+  JAVA_VERSION: "17"
+  APP_NAME: easylink
+  APP_VERSION: 0.0.1-SNAPSHOT
+
+jobs:
+  lint:
+    uses: ./.github/workflows/reusable-maven.yml
+    with:
+      maven-args: checkstyle:check
+
+  sast:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+      actions: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+          cache: maven
+
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@v3
+        with:
+          languages: java-kotlin
+          build-mode: manual
+
+      - name: Build for CodeQL
+        shell: bash
+        run: |
+          chmod +x mvnw
+          ./mvnw -B -DskipTests package
+
+      - name: Analyze with CodeQL
+        uses: github/codeql-action/analyze@v3
+
+  secret-scan:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Run Gitleaks
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_CONFIG: .gitleaks.toml
+
+  test:
+    needs: lint
+    uses: ./.github/workflows/reusable-maven.yml
+    with:
+      maven-args: test
+      artifact-name: test-reports
+      artifact-path: |
+        target/surefire-reports
+        target/site/jacoco
+
+  code-quality:
+    needs: lint
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Java and Maven
+        uses: ./.github/actions/setup-java-maven
+
+      - name: Run Checkstyle
+        id: checkstyle
+        shell: bash
+        continue-on-error: true
+        run: ./mvnw -B checkstyle:checkstyle
+
+      - name: Publish Checkstyle report to Merge Request
+        uses: reviewdog/action-checkstyle@v1
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          reporter: github-pr-review
+          filter_mode: nofilter
+          fail_on_error: true
+          checkstyle_config: checkstyle.xml
+          workdir: .
+
+      - name: Upload Checkstyle XML
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: checkstyle-report
+          path: target/checkstyle-result.xml
+          if-no-files-found: ignore
+
+  build:
+    needs: [lint, test, secret-scan]
+    uses: ./.github/workflows/reusable-maven.yml
+    with:
+      maven-args: -DskipTests package
+      artifact-name: easylink-jar
+      artifact-path: target/*.jar
+
+  deploy-stub:
+    needs: build
+    if: >
+      github.ref == 'refs/heads/master' &&
+      vars.ENABLE_DEPLOY != 'false' &&
+      (github.event_name != 'workflow_dispatch' || inputs.run_deploy)
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        contour: [dev, test, prod]
+    environment: ${{ matrix.contour }}
+    steps:
+      - name: Download build artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: easylink-jar
+          path: dist
+
+      - name: Stub deploy
+        shell: bash
+        env:
+          CONTOUR: ${{ matrix.contour }}
+          COMMIT_SHA: ${{ github.sha }}
+        run: |
+          echo "Stub deploy of ${APP_NAME} ${APP_VERSION}"
+          echo "Contour: ${CONTOUR}"
+          echo "Commit: ${COMMIT_SHA}"
+          ls -la dist
+          echo "DEPLOY_STATUS=success" >> "$GITHUB_ENV"
+
+      - name: Write deploy status
+        shell: bash
+        run: |
+          {
+            echo "### Deploy stub: ${{ matrix.contour }}"
+            echo "- App: ${APP_NAME}"
+            echo "- Version: ${APP_VERSION}"
+            echo "- Commit: ${{ github.sha }}"
+            echo "- Status: success"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  notify:
+    needs: [build, deploy-stub]
+    if: always() && (needs.build.result == 'success' || needs.build.result == 'failure')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Collect pipeline status
+        id: status
+        shell: bash
+        env:
+          BUILD_RESULT: ${{ needs.build.result }}
+          DEPLOY_RESULT: ${{ needs.deploy-stub.result }}
+        run: |
+          echo "build=${BUILD_RESULT}" >> "$GITHUB_OUTPUT"
+          echo "deploy=${DEPLOY_RESULT}" >> "$GITHUB_OUTPUT"
+          {
+            echo "### Pipeline summary"
+            echo "- App: ${APP_NAME}"
+            echo "- Version: ${APP_VERSION}"
+            echo "- Commit: ${{ github.sha }}"
+            echo "- Branch: ${{ github.ref_name }}"
+            echo "- Build: ${BUILD_RESULT}"
+            echo "- Deploy stub: ${DEPLOY_RESULT}"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Send Telegram notification
+        shell: bash
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          BUILD_RESULT: ${{ needs.build.result }}
+          DEPLOY_RESULT: ${{ needs.deploy-stub.result }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          if [ -z "$TELEGRAM_BOT_TOKEN" ] || [ -z "$TELEGRAM_CHAT_ID" ]; then
+            echo "Telegram secrets are not set, skip notification"
+            exit 0
+          fi
+
+          TEXT=$(cat <<EOF
+          *EasyLink CI/CD*
+          *Версия:* \`${APP_VERSION}\`
+          *Коммит:* \`${GITHUB_SHA}\`
+          *Ветка:* \`${GITHUB_REF_NAME}\`
+          *Сборка:* ${BUILD_RESULT}
+          *Деплой:* ${DEPLOY_RESULT}
+          [Открыть запуск](${RUN_URL})
+          EOF
+          )
+
+          curl -sS -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" \
+            --data-urlencode "chat_id=${TELEGRAM_CHAT_ID}" \
+            --data-urlencode "parse_mode=Markdown" \
+            --data-urlencode "text=${TEXT}"

@@ -1,0 +1,10 @@
+title = "EasyLink gitleaks config"
+
+[allowlist]
+description = "Учебные значения по умолчанию, не секреты продакшена"
+paths = [
+  '''src/main/resources/application.properties''',
+  '''src/test/resources/application-test.properties''',
+  '''README.md''',
+  '''CI_CD_REPORT.md'''
+]
