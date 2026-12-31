@@ -15,3 +15,4 @@ class ShortCodeGeneratorTest {
         assertTrue(code.matches("[A-Za-z0-9]{7}"));
     }
 }
+
