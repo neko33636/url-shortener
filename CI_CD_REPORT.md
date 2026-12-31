@@ -14,7 +14,7 @@
 - Артефакты: JAR приложения, отчёты тестов и JaCoCo.
 - Структура: отдельные jobs, связи через `needs`, шаги внутри jobs.
 - Переменные: `JAVA_VERSION`, `APP_NAME`, `APP_VERSION`.
-- Секреты: `GITHUB_TOKEN`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`.
+- Секреты: `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`. `GITHUB_TOKEN` GitHub выдаёт автоматически на каждый запуск.
 - Предопределённые значения: `github.sha`, `github.ref`, `github.ref_name`, `github.run_id`.
 
 ### 2. Деплой
@@ -25,9 +25,7 @@
 
 ### 3. Нотификации и статус
 
-После сборки job `notify` пишет summary и при наличии секретов отправляет Markdown-сообщение в Telegram: версия, коммит, статус сборки и деплоя.
-
-Пока секреты не заданы, шаг пропускается и пайплайн не падает.
+После сборки job `notify` пишет summary и отправляет Markdown-сообщение в Telegram: версия, коммит, статус сборки и деплоя.
 
 ### 4. Шаблоны
 
@@ -37,9 +35,10 @@
 
 ### 5. Качество кода
 
-- Линтер: Maven Checkstyle, конфиг `checkstyle.xml`.
-- Unit-тесты `ShortCodeGeneratorTest` и `UrlValidatorTest` запускаются workflow `Unit tests` на всех ветках, кроме `master`.
-- На pull request Checkstyle публикуется через reviewdog.
+- Линтер: Maven Checkstyle, конфиг `checkstyle.xml`. В workflow `CI` job `lint` запускает `checkstyle:check`.
+- Workflow `CI` на `master` и pull request запускает все Maven-тесты: `ShortCodeGeneratorTest`, `UrlValidatorTest` и `UrlShortenerApplicationTests`.
+- Отдельный workflow `Unit tests` запускает `ShortCodeGeneratorTest` и `UrlValidatorTest` на push во все ветки, кроме `master`, если изменились `src/`, `pom.xml`, `checkstyle.xml` или связанные файлы CI.
+- На pull request job `code-quality` публикует отчёт Checkstyle через `dbelyaev/action-checkstyle`.
 
 ### 6. Безопасность
 
@@ -49,11 +48,10 @@
 ### 7. Правила запуска
 
 - Деплой только с `master`.
-- Unit-тесты не запускаются на `master`.
-- CI и Pages стартуют только при изменении нужных путей.
+- Workflow `Unit tests` не запускается на `master`. Полный прогон тестов при этом остаётся в `CI`.
+- `CI`, `Unit tests` и Pages стартуют при изменении нужных путей. `CI` также можно запустить вручную через `workflow_dispatch`.
 - Деплой можно отключить переменной `ENABLE_DEPLOY=false`.
-- Ручной запуск CI через `workflow_dispatch`.
-- Scheduled pipeline: каждый понедельник в 06:00 UTC.
+- Scheduled pipeline: каждый понедельник в 06:00 UTC, тесты и Gitleaks.
 
 ### 8. Релизы и документация
 
@@ -63,15 +61,10 @@
 
 ## Как проверить
 
-1. Открыть вкладку Actions: https://github.com/neko33636/url-shortener/actions
-2. Для unit-тестов открыть любую ветку, кроме `master`.
-3. Для Code Quality открыть pull request.
-4. Для релиза создать тег `v1.0.0`.
-5. Для уведомлений добавить секреты `TELEGRAM_BOT_TOKEN` и `TELEGRAM_CHAT_ID`.
-6. Для Pages включить Settings → Pages → Source: GitHub Actions.
-
-## Что нужно сделать вручную после клонирования
-
-1. Создать Telegram-бота и добавить секреты в Settings → Secrets and variables → Actions.
-2. Включить GitHub Pages с источником GitHub Actions.
-3. При необходимости задать переменную `ENABLE_DEPLOY`.
+1. Actions: https://github.com/neko33636/url-shortener/actions
+2. CI на `master`: https://github.com/neko33636/url-shortener/actions/runs/52248946693
+3. Unit tests на ветке `ci-demo`: https://github.com/neko33636/url-shortener/actions/runs/52245277679
+4. Code Quality на pull request: https://github.com/neko33636/url-shortener/pull/1
+5. Релиз `v1.0.0`: https://github.com/neko33636/url-shortener/releases/tag/v1.0.0
+6. Документация: https://neko33636.github.io/url-shortener/
+7. Уведомления приходят в Telegram после завершения `CI`.
